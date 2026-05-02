@@ -9,54 +9,44 @@ from PyQt6.QtCore import Qt, QRegularExpression
 
 
 class JsonSyntaxHighlighter(QSyntaxHighlighter):
-    """JSON语法高亮器"""
+    """JSON语法高亮器 - 仅高亮键名"""
     
     def __init__(self, parent=None):
         super().__init__(parent)
         
-        # 定义不同元素的格式
-        self.formats = {}
+        # 定义键名的格式
+        self.key_format = QTextCharFormat()
+        self.key_format.setForeground(QColor("#0000FF"))
+        self.key_format.setFontWeight(QFont.Weight.Bold)
         
-        # 关键字格式（true, false, null）
-        keyword_format = QTextCharFormat()
-        keyword_format.setForeground(QColor("#0000FF"))
-        keyword_format.setFontWeight(QFont.Weight.Bold)
-        self.formats["keyword"] = keyword_format
-        
-        # 字符串格式
-        string_format = QTextCharFormat()
-        string_format.setForeground(QColor("#008000"))
-        self.formats["string"] = string_format
-        
-        # 数字格式
-        number_format = QTextCharFormat()
-        number_format.setForeground(QColor("#FF0000"))
-        self.formats["number"] = number_format
-        
-        # 语法规则
-        self.rules = []
-        
-        # 关键字规则
-        keywords = ["true", "false", "null"]
-        for keyword in keywords:
-            pattern = QRegularExpression(r'\b' + keyword + r'\b')
-            self.rules.append((pattern, self.formats["keyword"]))
-        
-        # 字符串规则（双引号）
-        string_pattern = QRegularExpression(r'"[^"\\]*(\\.[^"\\]*)*"')
-        self.rules.append((string_pattern, self.formats["string"]))
-        
-        # 数字规则
-        number_pattern = QRegularExpression(r'\b[+-]?\d+(\.\d+)?([eE][+-]?\d+)?\b')
-        self.rules.append((number_pattern, self.formats["number"]))
+        # 键名的正则表达式：匹配 "键名": 模式，使用捕获组获取键名部分
+        # 这个正则匹配："[^"\\]*(\\.[^"\\]*)*"\s*:
+        # 意思是：双引号 + 非引号字符/转义字符 + 双引号 + 可选空白 + 冒号
+        self.key_pattern = QRegularExpression(r'"[^"\\]*(\\.[^"\\]*)*"\s*:')
     
     def highlightBlock(self, text):
-        """高亮文本块"""
-        for pattern, format in self.rules:
-            match_iterator = pattern.globalMatch(text)
-            while match_iterator.hasNext():
-                match = match_iterator.next()
-                self.setFormat(match.capturedStart(), match.capturedLength(), format)
+        """高亮文本块 - 仅高亮键名"""
+        # 查找所有匹配的键名模式
+        match_iterator = self.key_pattern.globalMatch(text)
+        while match_iterator.hasNext():
+            match = match_iterator.next()
+            # 获取完整匹配的位置和长度
+            full_match_start = match.capturedStart()
+            full_match_length = match.capturedLength()
+            full_match_text = match.captured(0)
+            
+            # 找到冒号的位置，只高亮冒号之前的部分（包括双引号）
+            colon_index = full_match_text.rfind(':')
+            if colon_index != -1:
+                # 只高亮冒号之前的部分（键名和双引号）
+                # 需要去掉冒号前的空白字符
+                key_part_length = colon_index
+                # 跳过冒号前的空白字符
+                while key_part_length > 0 and full_match_text[key_part_length - 1].isspace():
+                    key_part_length -= 1
+                
+                # 高亮键名部分（包括双引号）
+                self.setFormat(full_match_start, key_part_length, self.key_format)
 
 
 class JsonToolWindow(QMainWindow):
